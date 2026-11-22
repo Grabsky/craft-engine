@@ -28,6 +28,7 @@ import net.momirealms.craftengine.bukkit.plugin.gui.CraftEngineGUIHolder;
 import net.momirealms.craftengine.bukkit.plugin.network.BukkitNetworkManager;
 import net.momirealms.craftengine.bukkit.plugin.network.EquipmentLodTracker;
 import net.momirealms.craftengine.bukkit.plugin.network.handler.SelfPlayerPacketHandler;
+import net.momirealms.craftengine.bukkit.plugin.network.listener.game.PlayerActionListener;
 import net.momirealms.craftengine.bukkit.plugin.ui.BukkitUiWindow;
 import net.momirealms.craftengine.bukkit.util.*;
 import net.momirealms.craftengine.bukkit.util.KeyUtils;
@@ -1369,6 +1370,9 @@ public class BukkitServerPlayer extends BukkitLivingEntity implements Player {
             return;
         }
 
+        if (customState != null && !this.canInstabuild()) {
+            PlayerActionListener.startMiningCooldown(this);
+        }
         if (customState == null || customState.settings().particles().breakParticle() == null) {
             int stateId = BlockStateUtils.blockStateToId(destroyedState);
             this.sendPacket(ClientboundLevelEventPacketProxy.INSTANCE.newInstance(WorldEvents.BLOCK_BREAK_EFFECT, blockPos, stateId, false), false);
