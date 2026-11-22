@@ -15,6 +15,7 @@ import net.kyori.adventure.text.Component;
 import net.momirealms.craftengine.bedrock.network.BedrockProtocol.BetterHudCapability;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.api.CraftEngineFurniture;
+import net.momirealms.craftengine.bukkit.block.BukkitBlockManager;
 import net.momirealms.craftengine.bukkit.block.entity.SignEditor;
 import net.momirealms.craftengine.bukkit.block.entity.renderer.display.BukkitDestroyStageDisplayRecorder;
 import net.momirealms.craftengine.bukkit.entity.BukkitLivingEntity;
@@ -100,6 +101,7 @@ import net.momirealms.craftengine.proxy.minecraft.server.network.ServerConfigura
 import net.momirealms.craftengine.proxy.minecraft.server.network.ServerGamePacketListenerImplProxy;
 import net.momirealms.craftengine.proxy.minecraft.server.network.config.JoinWorldTaskProxy;
 import net.momirealms.craftengine.proxy.minecraft.server.network.config.ServerResourcePackConfigurationTaskProxy;
+import net.momirealms.craftengine.proxy.minecraft.sounds.SoundEventProxy;
 import net.momirealms.craftengine.proxy.minecraft.sounds.SoundSourceProxy;
 import net.momirealms.craftengine.proxy.minecraft.stats.RecipeBookProxy;
 import net.momirealms.craftengine.proxy.minecraft.stats.ServerRecipeBookProxy;
@@ -1323,15 +1325,20 @@ public class BukkitServerPlayer extends BukkitLivingEntity implements Player {
             if (!BukkitItemUtils.isDebugStick(item) && !canInstabuild()) {
                 Object soundType = SoundUtils.getSoundType(destroyedState);
                 Object soundEvent = SoundUtils.getHitSound(soundType);
-                if (soundEvent != null) {
+                if (soundEvent != null && (customState != null || this.serverControlledMining || (Config.enableSoundSystem()
+                        && BukkitBlockManager.instance().isHitSoundMissing(SoundEventProxy.INSTANCE.getLocation(soundEvent))))) {
+                    SoundData hitSound = customState == null ? null : customState.settings().sounds().hitSound().orElse(null);
                     Object soundPacket = ClientboundSoundPacketProxy.INSTANCE.newInstance(
                             HolderProxy.INSTANCE.direct(soundEvent),
                             SoundSourceProxy.BLOCKS,
-                            hitPos.x(), hitPos.y(), hitPos.z(),
-                            0.5F, 0.5F,
+                            hitPos.x() + 0.5,
+                            hitPos.y() + 0.5,
+                            hitPos.z() + 0.5,
+                            hitSound == null ? 0.5F : hitSound.volume().get(),
+                            hitSound == null ? 0.5F : hitSound.pitch().get(),
                             RandomUtils.generateRandomLong()
                     );
-                    sendPacket(soundPacket, true);
+                    this.sendPacket(soundPacket, true);
                 }
                 if (this.serverControlledMining && customState != null) {
                     ParticleConfig hitParticle = customState.settings().particles().hitParticle();
