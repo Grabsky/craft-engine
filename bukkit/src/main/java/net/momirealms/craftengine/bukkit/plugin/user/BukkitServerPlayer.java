@@ -916,15 +916,28 @@ public class BukkitServerPlayer extends BukkitLivingEntity implements Player {
 
         // 射线追踪以预判挖掘属性
         int miningInterval = Config.miningPredictionInterval();
-        if (miningInterval > 0 && !this.isDestroyingBlock && this.miningTargetPending && this.gameTicks - this.lastMiningTargetCheck >= miningInterval) {
+        if (miningInterval > 0
+                && !this.isDestroyingBlock
+                && (this.miningTargetPending || (this.gameTicks + this.entityId) % 5 == 0)
+                && this.gameTicks - this.lastMiningTargetCheck >= miningInterval
+                && VersionHelper.isOrAbove1_20_5
+                && !this.isFakePlayer()
+                && this.gameEdition() == GameEdition.JAVA
+                && this.gameMode() == GameMode.SURVIVAL
+                && !PlayerActionListener.isMiningCooldownActive(this)) {
             this.miningTargetPending = false;
             this.lastMiningTargetCheck = this.gameTicks;
             Object hit = this.rayTrace(serverPlayer, this.getCachedInteractionRange());
             boolean canBreak = true;
             if (!BlockHitResultProxy.INSTANCE.isMiss(hit)) {
                 Object pos = BlockHitResultProxy.INSTANCE.getBlockPos(hit);
-                Object state = BlockGetterProxy.INSTANCE.getBlockState(EntityProxy.INSTANCE.getLevel(serverPlayer), pos);
-                canBreak = !BlockStateUtils.isCustomBlock(state);
+                Object level = EntityProxy.INSTANCE.getLevel(serverPlayer);
+                Object state = BlockGetterProxy.INSTANCE.getBlockState(level, pos);
+                canBreak = !BlockStateUtils.isCustomBlock(state) || this.getDestroyProgress(state, LocationUtils.fromBlockPos(pos)) >= 1f;
+                // Keep the suppression applied when digging was rejected by spawn protection
+                if (canBreak && !this.clientSideCanBreak && MinecraftServerProxy.INSTANCE.isUnderSpawnProtection(MinecraftServerProxy.INSTANCE.getServer(), level, pos, serverPlayer)) {
+                    canBreak = false;
+                }
             }
             if (this.clientSideCanBreak != canBreak) {
                 this.setClientSideCanBreakBlock(canBreak);
